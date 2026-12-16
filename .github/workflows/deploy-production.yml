@@ -86,7 +86,7 @@ jobs:
                   version="${INPUT_VERSION:-}"
                   if [ -z "$version" ]; then
                     if ! tag="$(git describe --tags --abbrev=0 2>/dev/null)"; then
-                      echo "::error::No release tags exist yet. Merge a fix:/feat: commit to main first."
+                      echo "::error::No release tags exist yet. Merge a pull request to main first."
                       exit 1
                     fi
                   else
@@ -103,8 +103,8 @@ jobs:
                     echo "::error::'$tag' is not on main; only released commits on main can go to production."
                     exit 1
                   fi
-                  # The tag points at semantic-release's bump commit, so the subject describing the shipped
-                  # change is the one before it — that release commit only says "chore(release): 1.2.3".
+                  # Up to v1.0.17 the tag points at a bump commit that only says "chore(release): 1.2.3",
+                  # so the subject describing the shipped change is the one before it.
                   subject="$(git log -1 --pretty=%s)"
                   if [ "${subject#chore(release): }" != "$subject" ]; then
                     previous="$(git log -1 --pretty=%s HEAD^ 2>/dev/null || true)"
@@ -115,7 +115,7 @@ jobs:
                   printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
                   printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
                   printf 'subject=%s\n' "$subject" >> "$GITHUB_OUTPUT"
-                  printf 'version=%s\n' "$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+                  printf 'version=%s\n' "${tag#v}" >> "$GITHUB_OUTPUT"
                   echo "Deploying $tag ($(git rev-parse --short HEAD)) - $subject"
 
             - name: Install dependencies
@@ -156,6 +156,7 @@ jobs:
             # `npm run build` already runs lint + tsc, so no separate lint step is needed.
             - name: Build application
               env:
+                  VITE_APP_VERSION: ${{ steps.resolve.outputs.version }}
                   VITE_GIT_SHA: ${{ steps.resolve.outputs.sha }}
               run: npm run build
 
