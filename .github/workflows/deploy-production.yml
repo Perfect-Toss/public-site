@@ -103,15 +103,7 @@ jobs:
                     echo "::error::'$tag' is not on main; only released commits on main can go to production."
                     exit 1
                   fi
-                  # Up to v1.0.17 the tag points at a bump commit that only says "chore(release): 1.2.3",
-                  # so the subject describing the shipped change is the one before it.
                   subject="$(git log -1 --pretty=%s)"
-                  if [ "${subject#chore(release): }" != "$subject" ]; then
-                    previous="$(git log -1 --pretty=%s HEAD^ 2>/dev/null || true)"
-                    if [ -n "$previous" ]; then
-                      subject="$previous"
-                    fi
-                  fi
                   printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
                   printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
                   printf 'subject=%s\n' "$subject" >> "$GITHUB_OUTPUT"
