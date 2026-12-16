@@ -27,7 +27,7 @@ build `dev` against production config (or deploy to the wrong app). The deploy w
 check that every value above is present on the selected environment and fail with a named list if
 anything is missing.
 
-`ci.yml` (pull-request validation) intentionally uses **no** secrets: the tests and the build do not
+`pr-checks.yml` (pull-request validation) intentionally uses **no** secrets: the tests and the build do not
 read `VITE_*` values, so PR checks cannot depend on either environment's config.
 
 ## Required Secrets
@@ -247,7 +247,7 @@ Before your first deployment, ensure:
 - [ ] `VITE_API_BASE_URL` is added to GitHub Secrets
 - [ ] Both Azure deployment URLs are added to Firebase authorized domains
 - [ ] API backend allows CORS requests from both Azure deployment URLs
-- [ ] Workflow files are committed: `.github/workflows/ci.yml`, `.github/workflows/deploy-development.yml`, `.github/workflows/deploy-production.yml`
+- [ ] Workflow files are committed: `.github/workflows/pr-checks.yml`, `.github/workflows/deploy-development.yml`, `.github/workflows/deploy-production.yml`
 - [ ] Push to `main` deploys to development; **Deploy to Production** releases and deploys production
 
 Once complete, your application will automatically build and deploy to Azure! 🚀

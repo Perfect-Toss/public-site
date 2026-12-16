@@ -1,11 +1,12 @@
-name: Build and Validate
+name: PR Checks
 
 # Pull requests are validation only. Merging to `main` publishes to the development app;
 # production is a deliberate release via the "Deploy to Production" workflow.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # "edited" reruns the checks when someone fixes the description.
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
   workflow_dispatch:
@@ -14,7 +15,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: ci-${{ github.ref }}
+    group: pr-checks-${{ github.ref }}
     cancel-in-progress: true
 
 jobs:
@@ -46,3 +47,22 @@ jobs:
             # `npm run build` already runs lint + tsc, so no separate lint step is needed.
             - name: Build application
               run: npm run build
+
+    description:
+        name: Description
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "24"
+
+            # A missing line is fine and means patch. A typo fails here instead of on main.
+            - name: Check the version bump
+              env:
+                  PR_BODY: ${{ github.event.pull_request.body }}
+              run: node scripts/release.mjs check

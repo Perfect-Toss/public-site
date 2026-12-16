@@ -71,39 +71,31 @@ This project uses GitHub Actions to deploy to two Azure Static Web Apps from a s
 
 ### Pipeline
 
-- **Development**: every push to `main` cuts the release (semantic-release) and deploys to the
-  development app
+- **Development**: every merge to `main` creates the release and deploys to the development app
 - **Production**: manual — **Actions → Deploy to Production → Run workflow**. The `version` input picks
   which release to ship (blank = latest tag), so rolling back is just shipping an older version
-- **Pull requests**: validated by `ci.yml` (tests + build); they never deploy
+- **Pull requests**: validated by `pr-checks.yml` (tests + build); they never deploy
 
 See [Deployment Triggers](./docs/13-DEPLOYMENT_TRIGGERS.md) for the full flow.
 
 ### Releases & Versioning
 
-Releases are automated with **semantic-release**, run as part of **Deploy to Development**. It analyzes
-commit messages (Conventional Commits), bumps the version, updates `CHANGELOG.md`, creates a `vX.Y.Z`
-tag + GitHub Release, and the release commit is what gets built and deployed to development. Production
-ships whichever tag you select, and shows `vX.Y.Z`; the development app shows
-`vX.Y.Z · <sha> · development`.
+Every merge to `main` is a release. The pull request description drives it, and the template has the format:
 
-**Commit conventions that trigger releases:**
+```
+Version bump: patch
 
-| Commit message               | Version change          |
-| ---------------------------- | ----------------------- |
-| `fix(scope): ...`            | Patch (`1.0.0 -> 1.0.1`) |
-| `feat(scope): ...`           | Minor (`1.0.0 -> 1.1.0`) |
-| `feat!` / `BREAKING CHANGE:` | Major (`1.0.0 -> 2.0.0`) |
-
-```bash
-git commit -m "fix: correct tablet sync timing"
-git commit -m "feat(devices): add bulk export"
-git commit -m "feat!: drop legacy API support"
+## What changed
+What is different, and why it matters to someone using the site.
 ```
 
-Other prefixes (`chore:`, `docs:`, `refactor:`, `test:`) do **not** trigger a release. The released version is shown at the bottom of the expanded sidebar and at `/version.json`. See the [Versioning & Release Guide](./docs/14-VERSIONING.md) for full details.
+- **Version bump** is `patch`, `minor` or `major`. Without this line it is a patch. A typo fails the PR check.
+- **The rest** of the description becomes the release notes on GitHub.
+- PR titles and commit messages don't affect the version, so prefixes like `feat:` are optional.
 
-> **Branch protection:** semantic-release pushes the version bump back to `main`. If branch protection requires pull requests, add an exception for the GitHub Actions bot token or releases will fail.
+The version is stored only in the `vX.Y.Z` git tag. Nothing is committed back to the repo, and local builds
+show `0.0.0-dev`. The released version is shown at the bottom of the expanded sidebar and at `/version.json`.
+See the [Versioning & Release Guide](./docs/14-VERSIONING.md) for details.
 
 ## Documentation
 

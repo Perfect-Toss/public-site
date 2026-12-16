@@ -1,9 +1,10 @@
 name: Deploy to Development
 
 # `main` deploys to the development Azure Static Web App — the continuously updated integration target.
-# It also cuts the release: semantic-release bumps the version, updates CHANGELOG.md and tags vX.Y.Z,
-# so the development app always shows the newest released version. Production then deploys a chosen
-# tag (see `deploy-production.yml`), so merging to `main` never ships to production.
+# It also cuts the release: the "Version bump:" line in the pull request description sets the next
+# version, and the rest of the description becomes the notes. The version lives only in the vX.Y.Z tag;
+# nothing is committed back. Production then deploys a chosen tag (see `deploy-production.yml`), so
+# merging to `main` never ships to production.
 #
 # ALL app configuration is environment-scoped and must exist on the `development` GitHub environment:
 #   AZURE_STATIC_WEB_APPS_API_TOKEN  = development Static Web App deployment token
@@ -20,10 +21,10 @@ on:
   workflow_dispatch:
 
 permissions:
-    # semantic-release tags the commit, writes CHANGELOG.md and publishes the GitHub release.
+    # Tags the commit and publishes the GitHub release.
     contents: write
-    issues: write
-    pull-requests: write
+    # Reads the merged pull request's description.
+    pull-requests: read
 
 concurrency:
     group: deploy-development
@@ -55,9 +56,9 @@ jobs:
             - name: Checkout code
               uses: actions/checkout@v4
               with:
-                  # semantic-release needs the tags to work out the next version.
+                  # Every tag, to work out the next version.
                   fetch-depth: 0
-                  # It authenticates its own push with GITHUB_TOKEN instead of the checkout credentials.
+                  # Only the publish step gets credentials to push, and only for the tag.
                   persist-credentials: false
                   submodules: true
                   lfs: false
@@ -104,27 +105,40 @@ jobs:
                   fi
                   echo "Environment configuration for 'development' is present."
 
-            # Cut the release before building, so the development app shows the version it just
-            # produced and production can deploy that tag. Skipped when a manual run is started from
-            # a branch other than main.
-            - name: Release
-              if: github.ref_name == 'main'
+            # Outputs sha, version and tag. The tag is empty when a manual run is started from a branch
+            # other than main: that branch is deployed, but never released.
+            - name: Prepare release
+              id: release
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              run: npx semantic-release
-
-            # Read AFTER the release: HEAD is the release commit and package.json holds the new version.
-            - name: Resolve build metadata
-              id: buildmeta
-              run: |
-                  printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-                  printf 'version=%s\n' "$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+                  GH_TOKEN: ${{ github.token }}
+                  NOTES_FILE: ${{ runner.temp }}/notes.md
+              run: node scripts/release.mjs prepare
 
             # `npm run build` already runs lint + tsc, so no separate lint step is needed.
             - name: Build application
               env:
-                  VITE_GIT_SHA: ${{ steps.buildmeta.outputs.sha }}
+                  VITE_APP_VERSION: ${{ steps.release.outputs.version }}
+                  VITE_GIT_SHA: ${{ steps.release.outputs.sha }}
               run: npm run build
+
+            # After the build, so a commit that does not build never becomes a release. A rerun finds
+            # the tag or the release already there and carries on.
+            - name: Publish release
+              if: steps.release.outputs.tag != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ steps.release.outputs.tag }}
+                  NOTES_FILE: ${{ runner.temp }}/notes.md
+              run: |
+                  set -euo pipefail
+                  if ! git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+                    gh auth setup-git
+                    git tag "$TAG"
+                    git push origin "refs/tags/$TAG"
+                  fi
+                  if ! gh release view "$TAG" > /dev/null 2>&1; then
+                    gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$NOTES_FILE"
+                  fi
 
             - name: Deploy to Azure Static Web Apps
               id: deploy
@@ -142,8 +156,8 @@ jobs:
             - name: Deployment summary
               env:
                   URL: ${{ steps.deploy.outputs.static_web_app_url }}
-                  SHA: ${{ steps.buildmeta.outputs.sha }}
-                  VERSION: ${{ steps.buildmeta.outputs.version }}
+                  SHA: ${{ steps.release.outputs.sha }}
+                  VERSION: ${{ steps.release.outputs.version }}
               run: |
                   {
                     echo "### Deployed to development"

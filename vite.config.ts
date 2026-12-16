@@ -1,10 +1,9 @@
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 import { defineConfig } from 'vite'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
 
 // https://vite.dev/config/
 
@@ -23,14 +22,11 @@ function resolveGitSha(): string {
   }
 }
 
-const packageJson = JSON.parse(
-  readFileSync(resolve(projectRoot, 'package.json'), 'utf-8'),
-) as { version: string }
-
 export default defineConfig({
   plugins: [react()],
   define: {
-    __APP_VERSION__: JSON.stringify(packageJson.version),
+    // The deploy workflows set this from the git tag. The repo itself stores no version.
+    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || '0.0.0-dev'),
     __BUILD_SHA__: JSON.stringify(resolveGitSha()),
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
     __BUILD_ENVIRONMENT__: JSON.stringify(

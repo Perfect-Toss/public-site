@@ -77,18 +77,18 @@ Instead, each deploy workflow checks every required value up front and fails wit
 ::error::Missing environment secret(s) on 'development': VITE_API_BASE_URL, VITE_FIREBASE_APP_ID
 ```
 
-`ci.yml` uses no secrets at all — the unit tests and the build don't read `VITE_*` values.
+`pr-checks.yml` uses no secrets at all — the unit tests and the build don't read `VITE_*` values.
 
 ## Deployment Workflows
 
 | Workflow | Trigger | Target |
 |----------|---------|--------|
-| `.github/workflows/ci.yml` | PR to `main`, manual | none — tests + build only |
+| `.github/workflows/pr-checks.yml` | PR to `main`, manual | none — tests + build only |
 | `.github/workflows/deploy-development.yml` | push to `main`, manual | development app (releases first) |
 | `.github/workflows/deploy-production.yml` | manual only | production app (a chosen release tag) |
 
-The development deploy cuts the release on every push to `main` — semantic-release bumps the version
-and tags it — and the production deploy ships one of those tags (see [Versioning](14-VERSIONING.md)).
+The development deploy cuts the release on every push to `main` — it tags the commit with the next
+version — and the production deploy ships one of those tags (see [Versioning](14-VERSIONING.md)).
 
 Check which environment a run used in the Actions list: the run is titled **Deploy to Production**
 or **Deploy to Development**, and the job shows the environment's deployment URL.
@@ -104,8 +104,9 @@ or **Deploy to Development**, and the job shows the environment's deployment URL
 
 **What happens:**
 1. `Deploy to Development` uses the `development` environment
-2. Runs `semantic-release`: version bump, `CHANGELOG.md`, `vX.Y.Z` tag, GitHub Release
-3. Builds that release commit with `VITE_ENVIRONMENT=development` and the development secrets
+2. Works out the next version from the latest tag and the pull request's `Version bump:` line
+3. Builds that version with `VITE_ENVIRONMENT=development` and the development secrets, then publishes
+   the `vX.Y.Z` tag and GitHub Release
 4. Deploys to the development Azure Static Web App
 
 ### Production release (manual)
@@ -137,14 +138,14 @@ and cuts a release when the run was started from `main`.
 
 ### Pull Request Deployments
 
-Pull requests do **not** deploy. `ci.yml` validates them (tests + build), and the merge into `main`
+Pull requests do **not** deploy. `pr-checks.yml` validates them (tests + build), and the merge into `main`
 is what publishes to the development app:
 
 ```bash
  git checkout -b feature/new-feature
  git push origin feature/new-feature
 # Create PR targeting main on GitHub
-# ✅ ci.yml validates the PR
+# ✅ pr-checks.yml validates the PR
 # When merged:
 # ✅ push to main deploys to development
 # Production: Actions → Deploy to Production → Run workflow
@@ -209,7 +210,7 @@ if (config.isDevelopment) {
 ┌─────────────┐
 │   topic     │  feature/*, bugfix/* — short lived
 └──────┬──────┘
-       │ PR (ci.yml validates)
+       │ PR (pr-checks.yml validates)
        ▼
 ┌─────────────┐
 │    main     │  The only long-lived branch
@@ -221,7 +222,7 @@ if (config.isDevelopment) {
 **Workflow:**
 1. Create a topic branch from `main`
 2. Develop and test locally
-3. Open a PR to `main` → `ci.yml` runs tests + build
+3. Open a PR to `main` → `pr-checks.yml` runs tests + build
 4. Merge (squash is fine — the topic branch is discarded) → auto-deploy to development
 5. Test in the development environment
 6. **Actions** → **Deploy to Production** → **Run workflow** on `main` → release + production deploy

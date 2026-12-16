@@ -81,7 +81,7 @@ The deployment is split into one workflow per environment, plus a validation wor
 
 | Workflow | Trigger | Target |
 |----------|---------|--------|
-| `.github/workflows/ci.yml` | pull request to `main` | none — tests + build only |
+| `.github/workflows/pr-checks.yml` | pull request to `main` | none — tests + build only |
 | `.github/workflows/deploy-development.yml` | push to `main`, manual | development Static Web App (releases first) |
 | `.github/workflows/deploy-production.yml` | manual run only | production Static Web App (a chosen release tag) |
 
@@ -154,7 +154,7 @@ To trigger a deployment manually:
 3. Click "Run workflow"
 4. Select the branch to build from and click "Run workflow"
 
-Only **Build and Validate** (`ci.yml`) is offered for pull-request validation; it never deploys.
+Only **PR Checks** (`pr-checks.yml`) is offered for pull-request validation; it never deploys.
 
 ## Security Considerations
 
