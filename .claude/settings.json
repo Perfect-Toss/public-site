@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "perfect-toss": {
+      "source": { "source": "github", "repo": "Perfect-Toss/shared" }
+    }
+  },
+  "enabledPlugins": {
+    "perfect-toss@perfect-toss": true
+  }
+}
