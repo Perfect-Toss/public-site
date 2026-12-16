@@ -88,7 +88,7 @@ What is different, and why it matters to someone using the site.
 | `Version bump: minor`   | `1.0.0 -> 1.1.0`         |
 | `Version bump: major`   | `1.0.0 -> 2.0.0`         |
 
-- The line is left out of the release notes. The rest of the description becomes the notes, or the PR
+- Only the first `Version bump:` line counts, and it is left out of the release notes. The rest of the description becomes the notes, or the PR
   title if the description is empty.
 - A typo such as `Version bump: mjaor` fails **PR Checks**, and fixing the description reruns them.
 - Titles and commit messages never affect the version.

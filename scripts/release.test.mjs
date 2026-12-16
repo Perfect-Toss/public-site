@@ -21,10 +21,20 @@ describe('parseBump', () => {
     (body) => expect(parseBump(body)).toBe('patch'),
   );
 
-  it.each(['Version bump: mjaor', 'Version bump:', 'Version bump: minor\nVersion bump: major', 'Version bump: patch or minor'])(
+  it.each(['Version bump: mjaor', 'Version bump:', 'Version bump: patch or minor'])(
     'rejects %s',
     (body) => expect(() => parseBump(body)).toThrow('must be one of patch, minor or major'),
   );
+});
+
+describe('a description that also talks about the version bump', () => {
+  const body = 'Version bump: minor\n\n## What changed\n- **Version bump:** the line now sets the version.';
+
+  it('uses only the first line', () => expect(parseBump(body)).toBe('minor'));
+
+  it('keeps the later text in the notes', () => {
+    expect(releaseNotes(body)).toBe('## What changed\n- **Version bump:** the line now sets the version.');
+  });
 });
 
 describe('nextVersion', () => {
