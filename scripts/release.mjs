@@ -13,7 +13,8 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const BUMPS = ['major', 'minor', 'patch'];
-const BUMP_LINE = /^[ \t>*_-]*version bump[ \t*_]*:[ \t*_`]*(.*?)[ \t*_`.]*$/gim;
+// Only the first such line counts, so the notes can talk about version bumps too.
+const BUMP_LINE = /^[ \t>*_-]*version bump[ \t*_]*:[ \t*_`]*(.*?)[ \t*_`.]*$/im;
 
 /** A problem for whoever opened the PR or started the run, shown without a stack trace. */
 export class ReleaseError extends Error {}
@@ -22,16 +23,13 @@ export class ReleaseError extends Error {}
 const clean = (body) =>
   (body ?? '').replaceAll('\r\n', '\n').replace(/<!--.*?-->/gs, '').trim();
 
-/** patch, minor or major. A description without the line is a patch; a typo is an error. */
+/** patch, minor or major, from the first version line. A description without the line is a patch; a typo is an error. */
 export function parseBump(body) {
-  const values = new Set(
-    [...clean(body).matchAll(BUMP_LINE)].map((match) => match[1].trim().toLowerCase()),
-  );
-  if (values.size === 0) return 'patch';
-  const [bump] = values;
-  if (values.size > 1 || !BUMPS.includes(bump)) {
-    const found = [...values].map((value) => value || '(empty)').join(', ');
-    throw new ReleaseError(`"Version bump:" must be one of patch, minor or major. Found: ${found}.`);
+  const line = BUMP_LINE.exec(clean(body));
+  if (!line) return 'patch';
+  const bump = line[1].trim().toLowerCase();
+  if (!BUMPS.includes(bump)) {
+    throw new ReleaseError(`"Version bump:" must be one of patch, minor or major. Found: ${bump || '(empty)'}.`);
   }
   return bump;
 }
